@@ -1,0 +1,33 @@
+{
+  "name": "pharma-local-db-bridge",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Local-first SQLite bridge for Pharma ERP Windows desktops",
+  "main": "server.js",
+  "bin": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "build": "pkg . --targets node18-win-x64 --output dist/LocalBridge.exe",
+    "build:portable": "powershell -ExecutionPolicy Bypass -File build-portable.ps1"
+  },
+  "pkg": {
+    "assets": [],
+    "outputPath": "dist"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "node-cron": "^3.0.3",
+    "sqlite3": "^5.1.7",
+    "ws": "^8.22.0"
+  },
+  "devDependencies": {
+    "@yao-pkg/pkg": "^5.16.1"
+  },
+  "allowScripts": {
+    "sqlite3@5.1.7": true
+  }
+}

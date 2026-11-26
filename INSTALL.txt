@@ -1,0 +1,61 @@
+﻿Pharma ERP â€” Local Bridge (portable)
+====================================
+
+One-time setup on each billing PC
+---------------------------------
+1. Edit .env:
+   - NEXT_PUBLIC_SUPABASE_URL
+   - NEXT_PUBLIC_SUPABASE_ANON_KEY
+   - APP_ORIGIN = your cloud ERP URL (https://â€¦.vercel.app)
+   - BRIDGE_BUSINESS_CODE = this PC's pharmacy code (e.g. B01) — required for counter PCs
+2. Double-click "Install Autostart.bat"
+   - Starts the bridge silently (no black window)
+   - Starts at Windows login
+   - Creates Desktop shortcut "Pharma ERP"
+3. While ONLINE: open Desktop "Pharma ERP" (http://127.0.0.1:5000)
+   - Sign in or unlock once on this local link (saves encrypted vault)
+   - Wait for data + UI sync (bridge downloads screens into ui_cache/)
+
+Staff vs admin
+--------------
+- Counter staff: always use http://127.0.0.1:5000 — "Unlock this PC" (daily).
+- Admin / setup: cloud ERP URL (Vercel) for configuration; see docs/PC-Mode-Staff-vs-Admin.md
+- Go-live tests: docs/PC-Mode-Go-Live-Checklist.md
+- IT health: GET http://127.0.0.1:5000/api/readiness
+
+Daily use
+---------
+Double-click Desktop "Pharma ERP".
+No Vercel link needed. After the FIRST online sync, UI is stored permanently
+in ui_cache/ (not the browser). Reboot online or offline â€” local link still loads.
+First Install Autostart (online): HARDCORE UI download from APP_ORIGIN
+(all screens including Settings/Purchase + Next.js chunks), then business data.
+Keep internet on until the progress bar finishes. Re-run Install Autostart
+after app updates so offline Settings never shows a blank screen.
+(Vercel) plus a data pull, then the app is ready offline.
+After that: data every ~2 minutes, UI every ~5 minutes, and a quick background
+UI check when you open Pharma ERP (failed sync keeps the last good UI).
+APP_ORIGIN must be your Vercel URL so GitHub→Vercel deploys are downloaded.
+
+Optional tools
+--------------
+- Fix Local UI.bat         — blank screen / Loading chunk failed (re-download ui_cache/)
+- Fix Cloud Sync.bat       — online: enter email/password to refresh JWT + clear stuck queue
+- Push to Cloud.bat      — online: push queued changes only (faster; no full pull; toggle can stay local)
+- Repair Local Data.bat    — orphan lines, duplicate headers, stock realign (online)
+- First-Time PC Setup.bat  — same as Install Autostart (guided first install)
+- Open Pharma ERP.bat      â€” local app link (preferred)
+- Start Local Bridge.bat   â€” visible console (troubleshooting)
+- start-silent.vbs         â€” silent start
+- Stop Local Bridge.bat    â€” stop background process
+- Uninstall Autostart.bat  â€” remove login autostart
+
+Files
+-----
+local_data.db  â€” business data + encrypted login vault (SQLite)
+ui_cache/      â€” downloaded app screens (HTML/JS)
+
+Login offline
+-------------
+Sign in once online (Local Bridge running). Password is not stored as plain text;
+session is encrypted in local_data.db. Later offline: same email + password unlocks.

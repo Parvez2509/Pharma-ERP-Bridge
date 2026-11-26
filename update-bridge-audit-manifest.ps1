@@ -1,0 +1,79 @@
+﻿# Maintainer only: rebuild bridge-audit-manifest.json from this folder (SHA256).
+# Run from repo after bridge file changes, then commit the manifest.
+$ErrorActionPreference = "Stop"
+Set-Location $PSScriptRoot
+
+. (Join-Path $PSScriptRoot "bridge-public-config.ps1")
+
+$skip = @(
+  "bridge-audit-manifest.json",
+  "update-bridge-audit-manifest.ps1",
+  "publish-bridge-to-public.ps1",
+  "local_data.db",
+  "local_data.db-shm",
+  "local_data.db-wal"
+)
+
+$commit = "?"
+try {
+  Push-Location (Split-Path $PSScriptRoot -Parent)
+  $commit = (git rev-parse --short HEAD 2>$null).Trim()
+  Pop-Location
+} catch {
+  Pop-Location -ErrorAction SilentlyContinue
+}
+
+$repoRoot = Split-Path $PSScriptRoot -Parent
+$relPaths = @()
+try {
+  Push-Location $repoRoot
+  $relPaths = @(
+    git ls-files "local-db-bridge/" 2>$null |
+      ForEach-Object { $_ -replace '^local-db-bridge/', '' }
+  )
+  Pop-Location
+} catch {
+  Pop-Location -ErrorAction SilentlyContinue
+}
+
+$files = @()
+if ($relPaths.Count -gt 0) {
+  foreach ($rel in ($relPaths | Sort-Object)) {
+    if ($skip -contains $rel) { continue }
+    $full = Join-Path $PSScriptRoot $rel
+    if (-not (Test-Path -LiteralPath $full)) { continue }
+    $h = (Get-FileHash -Algorithm SHA256 -LiteralPath $full).Hash.ToLower()
+    $files += @{ path = $rel; sha256 = $h }
+  }
+} else {
+  Get-ChildItem -File | Sort-Object Name | ForEach-Object {
+    if ($skip -contains $_.Name) { return }
+    $h = (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLower()
+    $files += @{ path = $_.Name; sha256 = $h }
+  }
+}
+
+$manifest = [ordered]@{
+  repo = $BridgePublicRepo
+  branch = $BridgePublicBranch
+  sourceRepo = $BridgeSourceRepo
+  commit = $commit
+  generated = (Get-Date).ToString("yyyy-MM-dd")
+  manifestUrl = "$BridgePublicRawBase/bridge-audit-manifest.json"
+  rawUrlBase = $BridgePublicRawBase
+  notes =
+    "Audit/sync download from public bridge repo; sourceRepo is private app commit for maintainers."
+  supabasePhasesRecommended = @(
+    "75_stock_reconciliation_editable_p_rate_display.sql",
+    "76_stock_reconciliation_purchase_ledger_rate.sql",
+    "77 (repair purchase rates — one-time if needed)",
+    "78_stock_reconciliation_editable_filter.sql",
+    "79_import_direct_load_p_rates.sql"
+  )
+  vercelNote = "Deploy GitHub main — APP_ORIGIN in .env must match production URL."
+  files = $files
+}
+
+$out = Join-Path $PSScriptRoot "bridge-audit-manifest.json"
+($manifest | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath $out -Encoding utf8
+Write-Host "Wrote $out ($($files.Count) files, commit $commit)"

@@ -1,0 +1,192 @@
+﻿{
+    "repo":  "Parvez2509/Pharma-ERP-Bridge",
+    "branch":  "main",
+    "sourceRepo":  "Parvez2509/Pharma-ERP",
+    "commit":  "c349a6f",
+    "generated":  "2026-11-26",
+    "manifestUrl":  "https://raw.githubusercontent.com/Parvez2509/Pharma-ERP-Bridge/main/bridge-audit-manifest.json",
+    "rawUrlBase":  "https://raw.githubusercontent.com/Parvez2509/Pharma-ERP-Bridge/main",
+    "notes":  "Audit/sync download from public bridge repo; sourceRepo is private app commit for maintainers.",
+    "supabasePhasesRecommended":  [
+                                      "75_stock_reconciliation_editable_p_rate_display.sql",
+                                      "76_stock_reconciliation_purchase_ledger_rate.sql",
+                                      "77 (repair purchase rates — one-time if needed)",
+                                      "78_stock_reconciliation_editable_filter.sql",
+                                      "79_import_direct_load_p_rates.sql"
+                                  ],
+    "vercelNote":  "Deploy GitHub main — APP_ORIGIN in .env must match production URL.",
+    "files":  [
+                  {
+                      "sha256":  "bfb7d4cf58eea1e12399678e1c5c83ba416779288f62a7bbe6a3ecae1d004f4a",
+                      "path":  ".env.example"
+                  },
+                  {
+                      "sha256":  "5e3cc479d397300c8aecac58480e65ee5469dc424087759a39508f8700ee9f9a",
+                      "path":  "Audit Bridge Files.bat"
+                  },
+                  {
+                      "sha256":  "595facb17e07123871cba75ba8d1522fd295915bf834a2c16e96c121ba7dc8f5",
+                      "path":  "audit-bridge-files.ps1"
+                  },
+                  {
+                      "sha256":  "91fd2779b50507c7392b7c2251d8fd90c2db58e9de3a09c95c2bc116d217dbe0",
+                      "path":  "authStore.js"
+                  },
+                  {
+                      "sha256":  "3a343f3b71ecfe2c3b8a1862b5b48e6c354f11ffd724fb06ae696b099129f4e1",
+                      "path":  "bridgeGateSession.js"
+                  },
+                  {
+                      "sha256":  "7e739ac181a05f3bcd2420ae68a29bf8eb850fa7041d198e11e933c293c4ae13",
+                      "path":  "build-portable.ps1"
+                  },
+                  {
+                      "sha256":  "6caafaa5557285c0fd38d7126c670fe1ebffb1a1c8ff3aa3e7d06dea40abe798",
+                      "path":  "cloudSync.js"
+                  },
+                  {
+                      "sha256":  "58acf76085bffa2b6b210d0fc6b9f771a96172cb82c61fadbc0834298988e845",
+                      "path":  "COUNTER_ONE_TIME_PULL.bat"
+                  },
+                  {
+                      "sha256":  "373877d883008bd1a72762cb275f20a50cdb5c6992470c45a38e2014dfb2ae00",
+                      "path":  "counterLane.js"
+                  },
+                  {
+                      "sha256":  "67c7b6e2467cc4f7b978aec8444c62eedbbd50283d3edb14318d8bb76c2f4b14",
+                      "path":  "First-Time PC Setup.bat"
+                  },
+                  {
+                      "sha256":  "4ef40c4cfef5a17d5581b601c2754e3aa805392aab0fc8cbdd18e15311cb4db5",
+                      "path":  "Fix Cloud Sync.bat"
+                  },
+                  {
+                      "sha256":  "d395918b578a32f59cf972c404552ee0a3aeb40798afa4722c94e19de0248ccc",
+                      "path":  "Fix Local UI.bat"
+                  },
+                  {
+                      "sha256":  "eb94552f640d251ac88fe3cb62db73d40f3a8664a225d8b7857b7ec9d355fd00",
+                      "path":  "fix-local-ui.ps1"
+                  },
+                  {
+                      "sha256":  "13496d500233ea50321f8340c1a23e0fc43d5a9861a0197111f00e1c6c95c722",
+                      "path":  "Install Autostart.bat"
+                  },
+                  {
+                      "sha256":  "afec802ad66403893680e07b35befc40098d4bdc225d54655627650cd0dae83b",
+                      "path":  "INSTALL.txt"
+                  },
+                  {
+                      "sha256":  "74d1567fd1a8b15a7ad29467b5279eea909c36bee152440c1ee7b98983a0a8a4",
+                      "path":  "monitor.bat"
+                  },
+                  {
+                      "sha256":  "a8a6c9cb9e0948a83c8d0263cabd8ef2c6b66ee98b8e49d106771030f896437b",
+                      "path":  "monitor.js"
+                  },
+                  {
+                      "sha256":  "06985b574b6345656b0a26cb0c1f0cfcd0b0c2a4975ad98cd30374ece18cb86a",
+                      "path":  "Open Pharma ERP.bat"
+                  },
+                  {
+                      "sha256":  "4812a46eccdb33f613d5913c51a3792f8ad6cd26b4e165e6c6db2aea3bfda7ea",
+                      "path":  "package.json"
+                  },
+                  {
+                      "sha256":  "37679a66d49ff857e4abcde733371072d4feead9889b01efd71caa4b4417d5df",
+                      "path":  "package-lock.json"
+                  },
+                  {
+                      "sha256":  "d6a2bfd6cc9801717d68d74ba4bddbdd86c7531692fc15725878c743eefdd437",
+                      "path":  "purchaseStockRate.js"
+                  },
+                  {
+                      "sha256":  "bb015f7eedb916e14ec99be1deb2eedc164cc686c7eb56745f57f8719ee342de",
+                      "path":  "Push to Cloud.bat"
+                  },
+                  {
+                      "sha256":  "b3ecabdbf4b468d40bf2de1cd8572b7daac352ec54e1fe39ec9006bd9d5a3330",
+                      "path":  "push-cloud-sync.ps1"
+                  },
+                  {
+                      "sha256":  "1b0a825bc511315040140a4944f3b70f21dcb0c33da90ebbc95badf0a85219e7",
+                      "path":  "README.md"
+                  },
+                  {
+                      "sha256":  "e9b63fd9515aa4c5f2bd9430402bca7ad5fa12b11d83d4c4b7aafe00aef0027d",
+                      "path":  "Repair Local Data.bat"
+                  },
+                  {
+                      "sha256":  "f3d80b7a0c41fa6f9027fdcef972f3794130223d2bcf5f707133860671842dfa",
+                      "path":  "Repair Purchase Ledger Rates.bat"
+                  },
+                  {
+                      "sha256":  "aff30c9c1834f3008b7e76c2f0ff65104d4e908beb9f7dac5972120a3059e3ac",
+                      "path":  "repair-cloud-sync.ps1"
+                  },
+                  {
+                      "sha256":  "00e06657fcac157d7931939f4e9344ea266d42c23ea908926bc1725251914ef7",
+                      "path":  "repair-local-data.ps1"
+                  },
+                  {
+                      "sha256":  "77cfb9e4e39a7f48cb1e3d1b4dfb36e8d2e4f6d6b5c12b71ac7be15418cdf57e",
+                      "path":  "repairPurchaseLedgerRates.js"
+                  },
+                  {
+                      "sha256":  "ce7d5c31ba9ada7c8b0437465ea775a343de4437daf49eb853c1637b115027e5",
+                      "path":  "repair-purchase-ledger-rates.ps1"
+                  },
+                  {
+                      "sha256":  "25ded704cb81e11b97eb5dd4369a7f2fd699abd779cac4cacc54703843bf202a",
+                      "path":  "schema_cache.json"
+                  },
+                  {
+                      "sha256":  "77f1356b096e24b598c01caa437aa2a1072971c7f61713855444089d981a6c54",
+                      "path":  "server.js"
+                  },
+                  {
+                      "sha256":  "1b8a6944dacf0a694b4a71547888ea4710416bb6621610eb456713f40ba8b2eb",
+                      "path":  "Start Local Bridge.bat"
+                  },
+                  {
+                      "sha256":  "8f06fbd8564b931180720294a8cec922a096562afc7db324f44ad38e81e066a8",
+                      "path":  "start-bridge.bat"
+                  },
+                  {
+                      "sha256":  "e624e45b336a17ab7346b5a35e83968402750f6f15555450635a4093599b2b44",
+                      "path":  "start-silent.vbs"
+                  },
+                  {
+                      "sha256":  "fe7991ff7f8b2a88d59d8b58013af78bc83cfc7553839592240ec3e5095427e3",
+                      "path":  "stockReconciliationLocal.js"
+                  },
+                  {
+                      "sha256":  "cefd3c193bcf81449aff6f36286bb2d700b4c8f3098b8bedde8046b2baa844ac",
+                      "path":  "Stop Local Bridge.bat"
+                  },
+                  {
+                      "sha256":  "3f739a1ec25a83ef7bb3c0b449ca7afa3644ec5bd2eab56de410b7258816aa13",
+                      "path":  "sync-bridge-files.ps1"
+                  },
+                  {
+                      "sha256":  "6948224a3f01f4a27d7b2c21fd6e5ecea02c6952994399fce4d33361cabb5678",
+                      "path":  "uiCache.js"
+                  },
+                  {
+                      "sha256":  "e6b26262b2184dfeb04241b324b08036462e9c7e21f63183f4846fa3ffb7d8a3",
+                      "path":  "uiCacheSteward.js"
+                  },
+                  {
+                      "sha256":  "cf812ec14efb98c6f50a9612cbef4478a6985f7a04c240e3544c845c4d1e7222",
+                      "path":  "Uninstall Autostart.bat"
+                  },
+                  {
+                      "sha256":  "6d8c43743c99adcc559a53478a60fbbccfdcc340faf04c000cc1cef07944445e",
+                      "path":  "Update Bridge Files.bat"
+                  },
+                  {
+                      "sha256":  "a48b680b89398dcc5b29b3897a5700e4957d12c1e4a6ecd186b8604936ae3090",
+                      "path":  "wait-for-bridge.ps1"
+                  }
+              ]
+}
