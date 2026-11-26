@@ -75,5 +75,5 @@ $manifest = [ordered]@{
 }
 
 $out = Join-Path $PSScriptRoot "bridge-audit-manifest.json"
-($manifest | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath $out -Encoding utf8
+Write-BridgeManifestFile $out $manifest
 Write-Host "Wrote $out ($($files.Count) files, commit $commit)"

@@ -1,8 +1,8 @@
-﻿{
+{
     "repo":  "Parvez2509/Pharma-ERP-Bridge",
     "branch":  "main",
     "sourceRepo":  "Parvez2509/Pharma-ERP",
-    "commit":  "1bb2d0f",
+    "commit":  "9f3a146",
     "generated":  "2026-11-26",
     "manifestUrl":  "https://raw.githubusercontent.com/Parvez2509/Pharma-ERP-Bridge/main/bridge-audit-manifest.json",
     "rawUrlBase":  "https://raw.githubusercontent.com/Parvez2509/Pharma-ERP-Bridge/main",
@@ -25,7 +25,7 @@
                       "path":  "Audit Bridge Files.bat"
                   },
                   {
-                      "sha256":  "595facb17e07123871cba75ba8d1522fd295915bf834a2c16e96c121ba7dc8f5",
+                      "sha256":  "d0bfb7610c334557f25c9d3f5893f8cce824cb558721facdff7cc6007e3e23c1",
                       "path":  "audit-bridge-files.ps1"
                   },
                   {
@@ -37,7 +37,7 @@
                       "path":  "bridgeGateSession.js"
                   },
                   {
-                      "sha256":  "b4d67701e9f1d5b43e8fd791c7c615389ec523b45ad8e42700cb9d52e5a05d89",
+                      "sha256":  "47e9e5ce0edc06b0ed68c1be5427ace58b45e892df2185488c8076f8bbbc04fb",
                       "path":  "bridge-public-config.ps1"
                   },
                   {
@@ -169,7 +169,7 @@
                       "path":  "Stop Local Bridge.bat"
                   },
                   {
-                      "sha256":  "3f739a1ec25a83ef7bb3c0b449ca7afa3644ec5bd2eab56de410b7258816aa13",
+                      "sha256":  "203d522fd833fbe952dfd598d6c88a74224591b614572fc50e593e80e2042ba6",
                       "path":  "sync-bridge-files.ps1"
                   },
                   {

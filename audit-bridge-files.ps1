@@ -50,21 +50,21 @@ if ($Online) {
   $url = $defaultUrl
   if (Test-Path -LiteralPath $localManifest) {
     try {
-      $probe = Get-Content -LiteralPath $localManifest -Raw | ConvertFrom-Json
+      $probe = Get-BridgeManifestFromFile $localManifest
       if ($probe.manifestUrl) { $url = [string]$probe.manifestUrl }
     } catch { }
   }
   Write-Line "Fetching manifest: $url"
   try {
-    $manifest = Invoke-RestMethod -Uri $url -UseBasicParsing -TimeoutSec 30
+    $manifest = Get-BridgeManifestFromUrl $url
   } catch {
     Write-Line "Could not download manifest — using local copy."
     if (Test-Path -LiteralPath $localManifest) {
-      $manifest = Get-Content -LiteralPath $localManifest -Raw | ConvertFrom-Json
+      $manifest = Get-BridgeManifestFromFile $localManifest
     }
   }
 } elseif (Test-Path -LiteralPath $localManifest) {
-  $manifest = Get-Content -LiteralPath $localManifest -Raw | ConvertFrom-Json
+  $manifest = Get-BridgeManifestFromFile $localManifest
 } else {
   Write-Line "Missing bridge-audit-manifest.json — run with -Online or copy manifest from GitHub."
   exit 2

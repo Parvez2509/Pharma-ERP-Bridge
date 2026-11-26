@@ -76,18 +76,18 @@ if (-not $Online) {
 $url = $defaultUrl
 if (Test-Path -LiteralPath $localManifest) {
   try {
-    $probe = Get-Content -LiteralPath $localManifest -Raw | ConvertFrom-Json
+      $probe = Get-BridgeManifestFromFile $localManifest
     if ($probe.manifestUrl) { $url = [string]$probe.manifestUrl }
   } catch { }
 }
 Write-Line "Fetching manifest: $url"
 try {
-  $manifest = Invoke-RestMethod -Uri $url -UseBasicParsing -TimeoutSec 30
+  $manifest = Get-BridgeManifestFromUrl $url
 } catch {
   Write-Line "Could not download manifest — $($_.Exception.Message)"
   if (Test-Path -LiteralPath $localManifest) {
     Write-Line "Using local bridge-audit-manifest.json (download file updates still need internet)."
-    $manifest = Get-Content -LiteralPath $localManifest -Raw | ConvertFrom-Json
+    $manifest = Get-BridgeManifestFromFile $localManifest
   } else {
     exit 2
   }
@@ -186,8 +186,8 @@ foreach ($f in $toFix) {
 
 # Refresh local manifest copy to match GitHub
 try {
-  $manifestJson = Invoke-RestMethod -Uri $url -UseBasicParsing -TimeoutSec 30
-  ($manifestJson | ConvertTo-Json -Depth 6) | Set-Content -LiteralPath $localManifest -Encoding utf8
+  $manifestJson = Get-BridgeManifestFromUrl $url
+  Write-BridgeManifestFile $localManifest $manifestJson
   Write-Line "  OK        bridge-audit-manifest.json (local copy updated)"
 } catch {
   Write-Line "  WARN      Could not refresh local bridge-audit-manifest.json"
