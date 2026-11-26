@@ -98,7 +98,7 @@ foreach ($entry in $manifest.files) {
     Write-Line "  MISSING   $rel"
     continue
   }
-  $have = (Get-FileHash -Algorithm SHA256 -LiteralPath $full).Hash.ToLower()
+  $have = Get-BridgeDistributionSha256 $full
   if ($have -eq $want) {
     $ok++
     Write-Line "  OK        $rel"

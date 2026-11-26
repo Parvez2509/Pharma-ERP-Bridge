@@ -116,7 +116,7 @@ foreach ($entry in $manifest.files) {
   $full = Join-Path $PSScriptRoot $rel
   $needs = $true
   if (Test-Path -LiteralPath $full) {
-    $have = (Get-FileHash -Algorithm SHA256 -LiteralPath $full).Hash.ToLower()
+    $have = Get-BridgeDistributionSha256 $full
     if ($have -eq $want) { $needs = $false }
   }
   if ($needs) {
@@ -164,7 +164,7 @@ foreach ($f in $toFix) {
   try {
     Write-Line "  Download  $rel"
     Invoke-WebRequest -Uri $fileUrl -OutFile $tmp -UseBasicParsing -TimeoutSec 120
-    $got = (Get-FileHash -Algorithm SHA256 -LiteralPath $tmp).Hash.ToLower()
+    $got = Get-BridgeDistributionSha256 $tmp
     if ($got -ne $f.sha256) {
       Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
       Write-Line "  FAIL      $rel (hash mismatch after download)"

@@ -42,13 +42,13 @@ if ($relPaths.Count -gt 0) {
     if ($skip -contains $rel) { continue }
     $full = Join-Path $PSScriptRoot $rel
     if (-not (Test-Path -LiteralPath $full)) { continue }
-    $h = (Get-FileHash -Algorithm SHA256 -LiteralPath $full).Hash.ToLower()
+    $h = Get-BridgeDistributionSha256 $full
     $files += @{ path = $rel; sha256 = $h }
   }
 } else {
   Get-ChildItem -File | Sort-Object Name | ForEach-Object {
     if ($skip -contains $_.Name) { return }
-    $h = (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLower()
+    $h = Get-BridgeDistributionSha256 $_.FullName
     $files += @{ path = $_.Name; sha256 = $h }
   }
 }
