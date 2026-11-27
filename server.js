@@ -3601,14 +3601,20 @@ function documentIdForOutboxCoalesce(fn, body) {
 const LOCAL_READ_RPC_NO_QUEUE = new Set([
   "get_stock_reconciliation",
   "get_stock_reconciliation_count",
+  "get_stock_reconciliation_batch_summary",
+  "get_stock_reconciliation_batch_summary_count",
 ]);
 
 /** Staff bridge: stock reconciliation always reads/writes SQLite (never cloud RPC). Vercel unchanged. */
 const STOCK_RECONCILIATION_BRIDGE_LOCAL_RPC = new Set([
   "get_stock_reconciliation",
   "get_stock_reconciliation_count",
+  "get_stock_reconciliation_batch_summary",
+  "get_stock_reconciliation_batch_summary_count",
   "update_stock_reconciliation_ledger_rate",
   "import_commit_direct_load_p_rates",
+  "adjust_stock_reconciliation_batch_qty",
+  "adjust_stock_reconciliation_batch_qty_bulk",
 ]);
 
 async function queueRpc(fn, body, accessToken) {
@@ -5226,6 +5232,50 @@ async function applyQueuedRpcLocally(fn, body) {
   if (fn === "update_stock_reconciliation_ledger_rate") {
     await updateStockReconciliationRateLocal(body, businessId, reconDeps());
     return null;
+  }
+
+  if (fn === "get_stock_reconciliation_batch_summary_count") {
+    const {
+      countStockReconciliationBatchSummaryLocal,
+    } = require("./stockReconciliationLocal");
+    return await countStockReconciliationBatchSummaryLocal(
+      body,
+      businessId,
+      reconDeps()
+    );
+  }
+
+  if (fn === "get_stock_reconciliation_batch_summary") {
+    const {
+      listStockReconciliationBatchSummaryLocal,
+    } = require("./stockReconciliationLocal");
+    return await listStockReconciliationBatchSummaryLocal(
+      body,
+      businessId,
+      reconDeps()
+    );
+  }
+
+  if (fn === "adjust_stock_reconciliation_batch_qty") {
+    const {
+      adjustStockReconciliationBatchQtyLocal,
+    } = require("./stockReconciliationLocal");
+    return await adjustStockReconciliationBatchQtyLocal(
+      body,
+      businessId,
+      reconDeps()
+    );
+  }
+
+  if (fn === "adjust_stock_reconciliation_batch_qty_bulk") {
+    const {
+      adjustStockReconciliationBatchQtyBulkLocal,
+    } = require("./stockReconciliationLocal");
+    return await adjustStockReconciliationBatchQtyBulkLocal(
+      body,
+      businessId,
+      reconDeps()
+    );
   }
 
   if (fn === "import_commit_direct_load_p_rates") {
