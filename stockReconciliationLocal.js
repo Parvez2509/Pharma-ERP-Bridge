@@ -2,6 +2,11 @@
 
 const crypto = require("crypto");
 
+const {
+  normalizeDate,
+  toLocalISODate,
+} = require("./ledgerDateUtils");
+
 const DEFAULT_LIMIT = 500;
 const MAX_LIMIT = 1000;
 
@@ -12,10 +17,6 @@ const BATCH_SOURCE_LABELS = {
   stock_edit: "Stock edit",
   other: "Other",
 };
-
-function normalizeDate(d) {
-  return String(d ?? "").slice(0, 10);
-}
 
 function lineKey(invoiceId, itemId, batchNo, expiryDate) {
   return `${invoiceId}|${itemId}|${String(batchNo ?? "")}|${normalizeDate(expiryDate)}`;
@@ -484,7 +485,7 @@ async function buildBatchGroups(filters, businessId, deps) {
   const { dbAll, quoteIdent } = deps;
   const to = filters.p_to ? normalizeDate(filters.p_to) : null;
   const from = filters.p_from ? normalizeDate(filters.p_from) : null;
-  const today = normalizeDate(new Date());
+  const today = toLocalISODate(new Date());
   const balanceTo = to ? greatestIsoDate(to, today) : null;
   const clauses = [];
   const params = [];
@@ -732,7 +733,7 @@ async function adjustStockReconciliationBatchQtyLocal(body, businessId, deps) {
 
   const row = {
     id: crypto.randomUUID(),
-    transaction_date: normalizeDate(new Date()),
+    transaction_date: toLocalISODate(new Date()),
     transaction_type: "adjustment",
     reference_id: itemId,
     item_id: itemId,

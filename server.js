@@ -26,6 +26,9 @@ const {
 const { resolvePurchaseLedgerStockRate } = require("./purchaseStockRate");
 const { repairPurchaseLedgerRates } = require("./repairPurchaseLedgerRates");
 const {
+  repairStockLedgerTransactionDates,
+} = require("./repairStockLedgerTransactionDates");
+const {
   ensureUiCacheDir,
   normalizeAppOrigin,
   syncUiCache,
@@ -7561,6 +7564,33 @@ function createApp() {
         ok: false,
         error:
           err instanceof Error ? err.message : "Purchase ledger rate repair failed",
+      });
+    }
+  });
+
+  /** One-time: fix stock_ledger.transaction_date not in YYYY-MM-DD (batch qty edits on counter). */
+  app.post("/api/repair/stock-ledger-dates", async (req, res) => {
+    if (req.body?.confirm !== "REPAIR_STOCK_LEDGER_DATES") {
+      return res.status(400).json({
+        ok: false,
+        error: 'Required body: { "confirm": "REPAIR_STOCK_LEDGER_DATES" }',
+      });
+    }
+    try {
+      const report = await repairStockLedgerTransactionDates({
+        dbAll,
+        quoteIdent,
+        upsertLocalRow,
+        invalidateStockLedgerRam,
+      });
+      res.json(report);
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : "Stock ledger date repair failed",
       });
     }
   });

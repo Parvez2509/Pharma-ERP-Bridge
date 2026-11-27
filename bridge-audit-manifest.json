@@ -2,7 +2,7 @@
     "repo":  "Parvez2509/Pharma-ERP-Bridge",
     "branch":  "main",
     "sourceRepo":  "Parvez2509/Pharma-ERP",
-    "commit":  "284dcba",
+    "commit":  "340d630",
     "generated":  "2026-11-27",
     "manifestUrl":  "https://raw.githubusercontent.com/Parvez2509/Pharma-ERP-Bridge/main/bridge-audit-manifest.json",
     "rawUrlBase":  "https://raw.githubusercontent.com/Parvez2509/Pharma-ERP-Bridge/main",
@@ -83,6 +83,10 @@
                       "path":  "INSTALL.txt"
                   },
                   {
+                      "sha256":  "fb0f27737dab97bc946c8ede99fc091cfc021888c2911655865175e53a7af7dd",
+                      "path":  "ledgerDateUtils.js"
+                  },
+                  {
                       "sha256":  "74d1567fd1a8b15a7ad29467b5279eea909c36bee152440c1ee7b98983a0a8a4",
                       "path":  "monitor.bat"
                   },
@@ -127,6 +131,10 @@
                       "path":  "Repair Purchase Ledger Rates.bat"
                   },
                   {
+                      "sha256":  "d55729f0337f101240dbf45c742214a280219d932b9fb8036ceed5bf9c62e3cb",
+                      "path":  "Repair Stock Ledger Dates.bat"
+                  },
+                  {
                       "sha256":  "aff30c9c1834f3008b7e76c2f0ff65104d4e908beb9f7dac5972120a3059e3ac",
                       "path":  "repair-cloud-sync.ps1"
                   },
@@ -143,11 +151,19 @@
                       "path":  "repair-purchase-ledger-rates.ps1"
                   },
                   {
+                      "sha256":  "ad3b0e314013f437b129c8821096686c807977a950a25d2978d5f4689683208f",
+                      "path":  "repair-stock-ledger-dates.ps1"
+                  },
+                  {
+                      "sha256":  "dbde016b1e1e4f15951d89e79f2a74d31fac8a1ba9e4931b2c766793190f9741",
+                      "path":  "repairStockLedgerTransactionDates.js"
+                  },
+                  {
                       "sha256":  "25ded704cb81e11b97eb5dd4369a7f2fd699abd779cac4cacc54703843bf202a",
                       "path":  "schema_cache.json"
                   },
                   {
-                      "sha256":  "59868a971af2c04194cfe1f6f7f5972d5bd46391d4620c7b0429f07ade95ebb6",
+                      "sha256":  "77c8a0501e02e14f880e45ea2178c6df83066408898394c5d792c07441dc7c7a",
                       "path":  "server.js"
                   },
                   {
@@ -163,7 +179,7 @@
                       "path":  "start-silent.vbs"
                   },
                   {
-                      "sha256":  "2a8560b963f6069770a65f1bbfcfd397866d74070591443e83e5f8dbe8d060c0",
+                      "sha256":  "a1c9e9c959fc8fc1e91dbfa5b581e9d0e3ef1d40ce914519a8e39dd12d2b9169",
                       "path":  "stockReconciliationLocal.js"
                   },
                   {
