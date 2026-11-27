@@ -68,7 +68,8 @@ $manifest = [ordered]@{
     "76_stock_reconciliation_purchase_ledger_rate.sql",
     "77 (repair purchase rates — one-time if needed)",
     "78_stock_reconciliation_editable_filter.sql",
-    "79_import_direct_load_p_rates.sql"
+    "79_import_direct_load_p_rates.sql",
+    "80_stock_reconciliation_batch_summary.sql"
   )
   vercelNote = "Deploy GitHub main — APP_ORIGIN in .env must match production URL."
   files = $files

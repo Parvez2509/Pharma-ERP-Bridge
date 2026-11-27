@@ -2,7 +2,7 @@
     "repo":  "Parvez2509/Pharma-ERP-Bridge",
     "branch":  "main",
     "sourceRepo":  "Parvez2509/Pharma-ERP",
-    "commit":  "7d2e819",
+    "commit":  "5768d79",
     "generated":  "2026-11-27",
     "manifestUrl":  "https://raw.githubusercontent.com/Parvez2509/Pharma-ERP-Bridge/main/bridge-audit-manifest.json",
     "rawUrlBase":  "https://raw.githubusercontent.com/Parvez2509/Pharma-ERP-Bridge/main",
@@ -12,7 +12,8 @@
                                       "76_stock_reconciliation_purchase_ledger_rate.sql",
                                       "77 (repair purchase rates — one-time if needed)",
                                       "78_stock_reconciliation_editable_filter.sql",
-                                      "79_import_direct_load_p_rates.sql"
+                                      "79_import_direct_load_p_rates.sql",
+                                      "80_stock_reconciliation_batch_summary.sql"
                                   ],
     "vercelNote":  "Deploy GitHub main — APP_ORIGIN in .env must match production URL.",
     "files":  [
