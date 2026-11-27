@@ -474,19 +474,27 @@ function parsePacksFilter(raw) {
  * @param {string|null} businessId
  * @param {{ dbAll: Function, quoteIdent: Function }} deps
  */
+function greatestIsoDate(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  return a >= b ? a : b;
+}
+
 async function buildBatchGroups(filters, businessId, deps) {
   const { dbAll, quoteIdent } = deps;
   const to = filters.p_to ? normalizeDate(filters.p_to) : null;
   const from = filters.p_from ? normalizeDate(filters.p_from) : null;
+  const today = normalizeDate(new Date());
+  const balanceTo = to ? greatestIsoDate(to, today) : null;
   const clauses = [];
   const params = [];
   if (businessId) {
     clauses.push("sl.business_id = ?");
     params.push(businessId);
   }
-  if (to) {
+  if (balanceTo) {
     clauses.push("sl.transaction_date <= ?");
-    params.push(to);
+    params.push(balanceTo);
   }
   const batchNo = String(filters.p_batch_no ?? "").trim();
   if (batchNo) {
