@@ -2,8 +2,8 @@
     "repo":  "Parvez2509/Pharma-ERP-Bridge",
     "branch":  "main",
     "sourceRepo":  "Parvez2509/Pharma-ERP",
-    "commit":  "340d630",
-    "generated":  "2026-11-27",
+    "commit":  "bdbfccd",
+    "generated":  "2026-11-30",
     "manifestUrl":  "https://raw.githubusercontent.com/Parvez2509/Pharma-ERP-Bridge/main/bridge-audit-manifest.json",
     "rawUrlBase":  "https://raw.githubusercontent.com/Parvez2509/Pharma-ERP-Bridge/main",
     "notes":  "Audit/sync download from public bridge repo; sourceRepo is private app commit for maintainers.",
@@ -163,7 +163,7 @@
                       "path":  "schema_cache.json"
                   },
                   {
-                      "sha256":  "77c8a0501e02e14f880e45ea2178c6df83066408898394c5d792c07441dc7c7a",
+                      "sha256":  "8847b721ac959c078485b13d5dca15dc6a052cf4f072384640141aacf088b48d",
                       "path":  "server.js"
                   },
                   {

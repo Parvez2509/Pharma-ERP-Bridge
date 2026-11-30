@@ -4924,47 +4924,152 @@ async function applyQueuedRpcLocally(fn, body) {
     return { id, name: body.item_data?.name ?? null };
   }
 
-  // -- update_item_batch_office_rates ----------------------------------------
+  // -- update_item_batch_office_rates (mirror phase56; SQL, not RAM) ----------
   if (fn === "update_item_batch_office_rates" && body?.p_item_id) {
     const itemId = body.p_item_id;
-    const batchNo = String(body.p_batch_no ?? "");
+    const batchNo = String(body.p_batch_no ?? "").trim();
     const expiry = String(body.p_expiry_date ?? "").slice(0, 10);
     const officeRate = Number(body.p_office_rate ?? 0);
     const mrp = body.p_mrp != null ? Number(body.p_mrp) : null;
 
-    // Update matching stock_ledger rows (rate used as office rate offline)
-    const ledger = ramCache.get("stock_ledger") || [];
-    let updated = 0;
-    for (const row of ledger) {
-      if (row.item_id !== itemId) continue;
-      if (String(row.batch_no ?? "") !== batchNo) continue;
-      const rowExp = String(row.expiry_date ?? "").slice(0, 10);
-      if (expiry && rowExp && rowExp !== expiry) continue;
-      await upsertLocalRow(
-        "stock_ledger",
-        {
-          ...parseRowJson(row),
-          rate: officeRate,
-          ...(mrp != null ? { mrp } : {}),
-        },
-        { synced: false }
-      );
-      updated += 1;
+    if (!(officeRate > 0)) {
+      throw new Error("Office rate must be > 0");
     }
-    // Also keep item master office_rate in sync when a default rate is set
-    if (officeRate > 0) {
-      const item = (ramCache.get("items") || []).find((r) => r.id === itemId);
-      if (item) {
-        await upsertLocalRow(
-          "items",
-          { ...parseRowJson(item), office_rate: officeRate, ...(mrp != null ? { mrp } : {}) },
-          { synced: false }
+
+    if (!(await tableExists("stock_ledger"))) {
+      throw new Error("stock_ledger not available");
+    }
+
+    const setParts = [];
+    const setParams = [];
+    if (tableHasColumn("stock_ledger", "office_rate")) {
+      setParts.push(`${quoteIdent("office_rate")} = ?`);
+      setParams.push(officeRate);
+    }
+    setParts.push(
+      `${quoteIdent("mrp")} = coalesce(?, ${quoteIdent("mrp")})`
+    );
+    setParams.push(mrp);
+    setParts.push(
+      `${quoteIdent("rate")} = CASE
+        WHEN ${quoteIdent("transaction_type")} = 'adjustment' AND ${quoteIdent("reference_id")} = ?
+        THEN ?
+        ELSE ${quoteIdent("rate")}
+      END`
+    );
+    setParams.push(itemId, officeRate);
+    if (tableHasColumn("stock_ledger", "is_synced")) {
+      setParts.push(`${quoteIdent("is_synced")} = 0`);
+    }
+
+    const whereParts = [
+      `${quoteIdent("item_id")} = ?`,
+      `trim(${quoteIdent("batch_no")}) = ?`,
+      `substr(${quoteIdent("expiry_date")}, 1, 10) = ?`,
+    ];
+    const whereParams = [itemId, batchNo, expiry];
+    if (businessId && tableHasColumn("stock_ledger", "business_id")) {
+      whereParts.push(`${quoteIdent("business_id")} = ?`);
+      whereParams.push(businessId);
+    }
+
+    const ledgerResult = await dbRun(
+      `UPDATE ${quoteIdent("stock_ledger")} SET ${setParts.join(", ")}
+       WHERE ${whereParts.join(" AND ")}`,
+      [...setParams, ...whereParams]
+    );
+
+    if (
+      (await tableExists("purchase_items")) &&
+      tableHasColumn("purchase_items", "office_rate")
+    ) {
+      const piSets = [`${quoteIdent("office_rate")} = ?`];
+      const piParams = [officeRate];
+      if (tableHasColumn("purchase_items", "mrp")) {
+        piSets.push(`${quoteIdent("mrp")} = coalesce(?, ${quoteIdent("mrp")})`);
+        piParams.push(mrp);
+      }
+      if (tableHasColumn("purchase_items", "is_synced")) {
+        piSets.push(`${quoteIdent("is_synced")} = 0`);
+      }
+      const piWhere = [
+        `${quoteIdent("item_id")} = ?`,
+        `trim(${quoteIdent("batch_no")}) = ?`,
+        `substr(${quoteIdent("expiry_date")}, 1, 10) = ?`,
+      ];
+      const piWhereParams = [itemId, batchNo, expiry];
+      if (businessId && (await tableExists("purchase_invoices"))) {
+        piWhere.push(
+          `${quoteIdent("invoice_id")} IN (SELECT ${quoteIdent("id")} FROM ${quoteIdent("purchase_invoices")} WHERE ${quoteIdent("business_id")} = ?)`
         );
-        await loadTableIntoRam("items");
+        piWhereParams.push(businessId);
+      }
+      await dbRun(
+        `UPDATE ${quoteIdent("purchase_items")} SET ${piSets.join(", ")}
+         WHERE ${piWhere.join(" AND ")}`,
+        [...piParams, ...piWhereParams]
+      );
+      if (ramCache.has("purchase_items")) {
+        await loadTableIntoRam("purchase_items");
       }
     }
-    await loadTableIntoRam("stock_ledger");
-    return { ok: true, updated };
+
+    await refreshTableRam("stock_ledger");
+    return { ok: true, updated: ledgerResult?.changes ?? 0 };
+  }
+
+  // -- sync_item_direct_stock_rates (mirror phase56) -------------------------
+  if (fn === "sync_item_direct_stock_rates" && body?.p_item_id) {
+    const itemId = body.p_item_id;
+    const officeRate =
+      body.p_office_rate != null ? Number(body.p_office_rate) : null;
+    const mrp = body.p_mrp != null ? Number(body.p_mrp) : null;
+
+    if (!(await tableExists("stock_ledger"))) {
+      throw new Error("stock_ledger not available");
+    }
+
+    const setParts = [];
+    const setParams = [];
+    if (officeRate != null && Number.isFinite(officeRate)) {
+      setParts.push(`${quoteIdent("rate")} = coalesce(?, ${quoteIdent("rate")})`);
+      setParams.push(officeRate);
+      if (tableHasColumn("stock_ledger", "office_rate")) {
+        setParts.push(
+          `${quoteIdent("office_rate")} = coalesce(?, ${quoteIdent("office_rate")})`
+        );
+        setParams.push(officeRate);
+      }
+    }
+    if (mrp != null && Number.isFinite(mrp)) {
+      setParts.push(`${quoteIdent("mrp")} = coalesce(?, ${quoteIdent("mrp")})`);
+      setParams.push(mrp);
+    }
+    if (setParts.length === 0) {
+      return { ok: true, updated: 0 };
+    }
+    if (tableHasColumn("stock_ledger", "is_synced")) {
+      setParts.push(`${quoteIdent("is_synced")} = 0`);
+    }
+
+    const whereParts = [
+      `${quoteIdent("item_id")} = ?`,
+      `${quoteIdent("transaction_type")} = 'adjustment'`,
+      `${quoteIdent("reference_id")} = ?`,
+    ];
+    const whereParams = [itemId, itemId];
+    if (businessId && tableHasColumn("stock_ledger", "business_id")) {
+      whereParts.push(`${quoteIdent("business_id")} = ?`);
+      whereParams.push(businessId);
+    }
+
+    const result = await dbRun(
+      `UPDATE ${quoteIdent("stock_ledger")} SET ${setParts.join(", ")}
+       WHERE ${whereParts.join(" AND ")}`,
+      [...setParams, ...whereParams]
+    );
+    await refreshTableRam("stock_ledger");
+    return { ok: true, updated: result?.changes ?? 0 };
   }
 
   // -- update_company_settings -----------------------------------------------
