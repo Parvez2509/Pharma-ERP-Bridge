@@ -290,6 +290,103 @@ async function ensureMetaTable() {
   );
 }
 
+const ITEM_BATCH_RATES_TABLE = "item_batch_rates";
+
+async function ensureItemBatchRatesTable() {
+  if (await tableExists(ITEM_BATCH_RATES_TABLE)) {
+    const finalCols = await dbAll(
+      `PRAGMA table_info(${quoteIdent(ITEM_BATCH_RATES_TABLE)})`
+    );
+    tableColumns.set(
+      ITEM_BATCH_RATES_TABLE,
+      new Set(finalCols.map((r) => r.name))
+    );
+    return;
+  }
+  const cols = [
+    { name: "id", type: "TEXT" },
+    { name: "business_id", type: "TEXT" },
+    { name: "item_id", type: "TEXT" },
+    { name: "batch_no", type: "TEXT" },
+    { name: "expiry_date", type: "TEXT" },
+    { name: "office_rate", type: "REAL" },
+    { name: "mrp", type: "REAL" },
+    { name: "updated_at", type: "TEXT" },
+  ];
+  await createLocalTable(ITEM_BATCH_RATES_TABLE, cols);
+  await dbRun(
+    `CREATE UNIQUE INDEX IF NOT EXISTS item_batch_rates_batch_uidx
+     ON ${quoteIdent(ITEM_BATCH_RATES_TABLE)}
+     (business_id, item_id, batch_no, expiry_date)`
+  );
+  if (!managedTables.includes(ITEM_BATCH_RATES_TABLE)) {
+    managedTables.push(ITEM_BATCH_RATES_TABLE);
+    managedTables.sort();
+  }
+}
+
+async function upsertItemBatchRateOverlay(
+  businessId,
+  itemId,
+  batchNo,
+  officeRate,
+  mrp,
+  expiry
+) {
+  if (!businessId) throw new Error("business_id required");
+  if (!(officeRate > 0)) throw new Error("Office rate must be > 0");
+  await ensureItemBatchRatesTable();
+  const trimBatch = String(batchNo ?? "").trim();
+  const exp = String(expiry ?? "").slice(0, 10);
+  const existing = await dbGet(
+    `SELECT * FROM ${quoteIdent(ITEM_BATCH_RATES_TABLE)}
+     WHERE ${quoteIdent("business_id")} = ?
+       AND ${quoteIdent("item_id")} = ?
+       AND trim(${quoteIdent("batch_no")}) = ?
+       AND substr(${quoteIdent("expiry_date")}, 1, 10) = ?`,
+    [businessId, itemId, trimBatch, exp]
+  );
+  const id = existing?.id || crypto.randomUUID();
+  const nextMrp =
+    mrp != null && Number.isFinite(mrp)
+      ? mrp
+      : existing?.mrp != null
+        ? existing.mrp
+        : null;
+  await upsertLocalRow(
+    ITEM_BATCH_RATES_TABLE,
+    {
+      id,
+      business_id: businessId,
+      item_id: itemId,
+      batch_no: trimBatch,
+      expiry_date: exp,
+      office_rate: officeRate,
+      mrp: nextMrp,
+      updated_at: new Date().toISOString(),
+    },
+    { synced: false }
+  );
+  await loadTableIntoRam(ITEM_BATCH_RATES_TABLE);
+}
+
+async function listDistinctBatchesWithBalance(itemId, businessId) {
+  if (!(await tableExists("stock_ledger"))) return [];
+  const params = [itemId];
+  let sql = `SELECT ${quoteIdent("batch_no")} AS batch_no,
+    substr(${quoteIdent("expiry_date")}, 1, 10) AS expiry_date,
+    SUM(${quoteIdent("qty_in")} - ${quoteIdent("qty_out")}) AS balance
+    FROM ${quoteIdent("stock_ledger")}
+    WHERE ${quoteIdent("item_id")} = ?`;
+  if (businessId && tableHasColumn("stock_ledger", "business_id")) {
+    sql += ` AND ${quoteIdent("business_id")} = ?`;
+    params.push(businessId);
+  }
+  sql += ` GROUP BY ${quoteIdent("batch_no")}, substr(${quoteIdent("expiry_date")}, 1, 10)
+    HAVING ABS(SUM(${quoteIdent("qty_in")} - ${quoteIdent("qty_out")})) > 0.0001`;
+  return dbAll(sql, params);
+}
+
 async function createLocalTable(tableName, columns) {
   const colDefs = columns.map(
     (c) => `${quoteIdent(c.name)} ${c.type}`
@@ -4924,7 +5021,7 @@ async function applyQueuedRpcLocally(fn, body) {
     return { id, name: body.item_data?.name ?? null };
   }
 
-  // -- update_item_batch_office_rates (mirror phase56; SQL, not RAM) ----------
+  // -- update_item_batch_office_rates (phase 83 overlay; no ledger rewrite) ----
   if (fn === "update_item_batch_office_rates" && body?.p_item_id) {
     const itemId = body.p_item_id;
     const batchNo = String(body.p_batch_no ?? "").trim();
@@ -4932,144 +5029,40 @@ async function applyQueuedRpcLocally(fn, body) {
     const officeRate = Number(body.p_office_rate ?? 0);
     const mrp = body.p_mrp != null ? Number(body.p_mrp) : null;
 
-    if (!(officeRate > 0)) {
-      throw new Error("Office rate must be > 0");
-    }
-
-    if (!(await tableExists("stock_ledger"))) {
-      throw new Error("stock_ledger not available");
-    }
-
-    const setParts = [];
-    const setParams = [];
-    if (tableHasColumn("stock_ledger", "office_rate")) {
-      setParts.push(`${quoteIdent("office_rate")} = ?`);
-      setParams.push(officeRate);
-    }
-    setParts.push(
-      `${quoteIdent("mrp")} = coalesce(?, ${quoteIdent("mrp")})`
+    await upsertItemBatchRateOverlay(
+      businessId,
+      itemId,
+      batchNo,
+      officeRate,
+      mrp,
+      expiry
     );
-    setParams.push(mrp);
-    setParts.push(
-      `${quoteIdent("rate")} = CASE
-        WHEN ${quoteIdent("transaction_type")} = 'adjustment' AND ${quoteIdent("reference_id")} = ?
-        THEN ?
-        ELSE ${quoteIdent("rate")}
-      END`
-    );
-    setParams.push(itemId, officeRate);
-    if (tableHasColumn("stock_ledger", "is_synced")) {
-      setParts.push(`${quoteIdent("is_synced")} = 0`);
-    }
-
-    const whereParts = [
-      `${quoteIdent("item_id")} = ?`,
-      `trim(${quoteIdent("batch_no")}) = ?`,
-      `substr(${quoteIdent("expiry_date")}, 1, 10) = ?`,
-    ];
-    const whereParams = [itemId, batchNo, expiry];
-    if (businessId && tableHasColumn("stock_ledger", "business_id")) {
-      whereParts.push(`${quoteIdent("business_id")} = ?`);
-      whereParams.push(businessId);
-    }
-
-    const ledgerResult = await dbRun(
-      `UPDATE ${quoteIdent("stock_ledger")} SET ${setParts.join(", ")}
-       WHERE ${whereParts.join(" AND ")}`,
-      [...setParams, ...whereParams]
-    );
-
-    if (
-      (await tableExists("purchase_items")) &&
-      tableHasColumn("purchase_items", "office_rate")
-    ) {
-      const piSets = [`${quoteIdent("office_rate")} = ?`];
-      const piParams = [officeRate];
-      if (tableHasColumn("purchase_items", "mrp")) {
-        piSets.push(`${quoteIdent("mrp")} = coalesce(?, ${quoteIdent("mrp")})`);
-        piParams.push(mrp);
-      }
-      if (tableHasColumn("purchase_items", "is_synced")) {
-        piSets.push(`${quoteIdent("is_synced")} = 0`);
-      }
-      const piWhere = [
-        `${quoteIdent("item_id")} = ?`,
-        `trim(${quoteIdent("batch_no")}) = ?`,
-        `substr(${quoteIdent("expiry_date")}, 1, 10) = ?`,
-      ];
-      const piWhereParams = [itemId, batchNo, expiry];
-      if (businessId && (await tableExists("purchase_invoices"))) {
-        piWhere.push(
-          `${quoteIdent("invoice_id")} IN (SELECT ${quoteIdent("id")} FROM ${quoteIdent("purchase_invoices")} WHERE ${quoteIdent("business_id")} = ?)`
-        );
-        piWhereParams.push(businessId);
-      }
-      await dbRun(
-        `UPDATE ${quoteIdent("purchase_items")} SET ${piSets.join(", ")}
-         WHERE ${piWhere.join(" AND ")}`,
-        [...piParams, ...piWhereParams]
-      );
-      if (ramCache.has("purchase_items")) {
-        await loadTableIntoRam("purchase_items");
-      }
-    }
-
-    await refreshTableRam("stock_ledger");
-    return { ok: true, updated: ledgerResult?.changes ?? 0 };
+    return { ok: true };
   }
 
-  // -- sync_item_direct_stock_rates (mirror phase56) -------------------------
+  // -- sync_item_direct_stock_rates (phase 83 overlay per active batch) --------
   if (fn === "sync_item_direct_stock_rates" && body?.p_item_id) {
     const itemId = body.p_item_id;
     const officeRate =
       body.p_office_rate != null ? Number(body.p_office_rate) : null;
     const mrp = body.p_mrp != null ? Number(body.p_mrp) : null;
-
-    if (!(await tableExists("stock_ledger"))) {
-      throw new Error("stock_ledger not available");
-    }
-
-    const setParts = [];
-    const setParams = [];
-    if (officeRate != null && Number.isFinite(officeRate)) {
-      setParts.push(`${quoteIdent("rate")} = coalesce(?, ${quoteIdent("rate")})`);
-      setParams.push(officeRate);
-      if (tableHasColumn("stock_ledger", "office_rate")) {
-        setParts.push(
-          `${quoteIdent("office_rate")} = coalesce(?, ${quoteIdent("office_rate")})`
-        );
-        setParams.push(officeRate);
-      }
-    }
-    if (mrp != null && Number.isFinite(mrp)) {
-      setParts.push(`${quoteIdent("mrp")} = coalesce(?, ${quoteIdent("mrp")})`);
-      setParams.push(mrp);
-    }
-    if (setParts.length === 0) {
+    if (officeRate == null || !(officeRate > 0)) {
       return { ok: true, updated: 0 };
     }
-    if (tableHasColumn("stock_ledger", "is_synced")) {
-      setParts.push(`${quoteIdent("is_synced")} = 0`);
+    const batches = await listDistinctBatchesWithBalance(itemId, businessId);
+    let updated = 0;
+    for (const b of batches) {
+      await upsertItemBatchRateOverlay(
+        businessId,
+        itemId,
+        b.batch_no,
+        officeRate,
+        mrp,
+        b.expiry_date
+      );
+      updated += 1;
     }
-
-    const whereParts = [
-      `${quoteIdent("item_id")} = ?`,
-      `${quoteIdent("transaction_type")} = 'adjustment'`,
-      `${quoteIdent("reference_id")} = ?`,
-    ];
-    const whereParams = [itemId, itemId];
-    if (businessId && tableHasColumn("stock_ledger", "business_id")) {
-      whereParts.push(`${quoteIdent("business_id")} = ?`);
-      whereParams.push(businessId);
-    }
-
-    const result = await dbRun(
-      `UPDATE ${quoteIdent("stock_ledger")} SET ${setParts.join(", ")}
-       WHERE ${whereParts.join(" AND ")}`,
-      [...setParams, ...whereParams]
-    );
-    await refreshTableRam("stock_ledger");
-    return { ok: true, updated: result?.changes ?? 0 };
+    return { ok: true, updated };
   }
 
   // -- update_company_settings -----------------------------------------------
@@ -6260,6 +6253,7 @@ function stripBridgeFields(row) {
 
 async function bootstrapSchemaAndData() {
   await ensureMetaTable();
+  await ensureItemBatchRatesTable();
   await ensureRpcOutboxTable();
   await ensureDocEventsTable();
   await ensureAuthTable(dbRun);
@@ -6301,6 +6295,7 @@ async function bootstrapSchemaAndData() {
     "sales_return_items",
     "purchase_returns",
     "purchase_return_items",
+    "item_batch_rates",
   ];
 
   for (const name of fallbackTables) {

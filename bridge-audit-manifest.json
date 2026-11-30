@@ -2,7 +2,7 @@
     "repo":  "Parvez2509/Pharma-ERP-Bridge",
     "branch":  "main",
     "sourceRepo":  "Parvez2509/Pharma-ERP",
-    "commit":  "bdbfccd",
+    "commit":  "7f96c74",
     "generated":  "2026-11-30",
     "manifestUrl":  "https://raw.githubusercontent.com/Parvez2509/Pharma-ERP-Bridge/main/bridge-audit-manifest.json",
     "rawUrlBase":  "https://raw.githubusercontent.com/Parvez2509/Pharma-ERP-Bridge/main",
@@ -14,7 +14,8 @@
                                       "78_stock_reconciliation_editable_filter.sql",
                                       "79_import_direct_load_p_rates.sql",
                                       "80_stock_reconciliation_batch_summary.sql",
-                                      "81_batch_summary_live_qty.sql"
+                                      "81_batch_summary_live_qty.sql",
+                                      "83_item_batch_rates_overlay.sql"
                                   ],
     "vercelNote":  "Deploy GitHub main — APP_ORIGIN in .env must match production URL.",
     "files":  [
@@ -163,7 +164,7 @@
                       "path":  "schema_cache.json"
                   },
                   {
-                      "sha256":  "8847b721ac959c078485b13d5dca15dc6a052cf4f072384640141aacf088b48d",
+                      "sha256":  "828ae25b197e6898f202b5108c594f5ee59146038668201f67e161e7c11a2bf5",
                       "path":  "server.js"
                   },
                   {
