@@ -131,6 +131,8 @@ const RPC_OUTBOX = "_rpc_outbox";
 const DOC_EVENTS = "_doc_events";
 /** Phase 4/5: bump when event-log / sync contract changes (client + Fix sync gate). */
 const BRIDGE_SYNC_SCHEMA_VERSION = 5;
+/** Stable per SQLite file — generated once at first bootstrap, stored in _bridge_meta. */
+const BRIDGE_DB_ID_META_KEY = "bridge_db_id";
 /** Phase 5 conflict policy: block | cloud_wins | local_wins */
 const SYNC_CONFLICT_POLICIES = new Set(["block", "cloud_wins", "local_wins"]);
 /** Phase 4: per-document drain fence (blocks pull snapshot + parallel push for same id). */
@@ -2270,6 +2272,32 @@ async function setMetaValue(key, value) {
     [key, String(value)]
   );
 }
+
+function isBridgeDbId(value) {
+  return (
+    typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      value
+    )
+  );
+}
+
+/** One UUID per local_data.db — never derived from path, mtime, or hostname. */
+async function ensureBridgeDbId() {
+  const existing = await getMetaValue(BRIDGE_DB_ID_META_KEY);
+  if (isBridgeDbId(existing)) return existing;
+  const next = crypto.randomUUID();
+  await setMetaValue(BRIDGE_DB_ID_META_KEY, next);
+  console.log(`[LocalBridge] Assigned bridge db id ${next}`);
+  return next;
+}
+
+async function getBridgeDbId() {
+  const v = await getMetaValue(BRIDGE_DB_ID_META_KEY);
+  return isBridgeDbId(v) ? v : null;
+}
+
+const BRIDGE_DB_ID_HEADER = "X-Bridge-Db-Id";
 
 async function setActiveBusinessId(businessId) {
   if (!businessId) return;
@@ -6253,6 +6281,7 @@ function stripBridgeFields(row) {
 
 async function bootstrapSchemaAndData() {
   await ensureMetaTable();
+  await ensureBridgeDbId();
   await ensureItemBatchRatesTable();
   await ensureRpcOutboxTable();
   await ensureDocEventsTable();
@@ -6757,6 +6786,18 @@ function createApp() {
     })
   );
   app.use(express.json({ limit: "10mb" }));
+
+  app.use(async (_req, res, next) => {
+    if (bridgeBoot.phase === "ready") {
+      try {
+        const dbId = await getBridgeDbId();
+        if (dbId) res.setHeader(BRIDGE_DB_ID_HEADER, dbId);
+      } catch {
+        // ignore — response proceeds without header
+      }
+    }
+    next();
+  });
 
   app.use((req, res, next) => {
     if (bridgeBoot.phase === "ready") return next();
