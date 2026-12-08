@@ -395,6 +395,68 @@ async function listDistinctBatchesWithBalance(itemId, businessId) {
   return dbAll(sql, params);
 }
 
+function overlayRowForBatch(overlays, batchNo, expiry) {
+  const trimBatch = String(batchNo ?? "").trim();
+  const exp = String(expiry ?? "").slice(0, 10);
+  return (overlays || []).find(
+    (o) =>
+      String(o.batch_no ?? "").trim() === trimBatch &&
+      String(o.expiry_date ?? "").slice(0, 10) === exp
+  );
+}
+
+/** Fast batch picker: SQL balances + rate overlays (no full ledger scan). */
+async function queryAvailableBatchesForItem(businessId, itemId) {
+  if (!itemId) return [];
+  const balances = await listDistinctBatchesWithBalance(itemId, businessId);
+  let itemOffice = null;
+  let itemMrp = null;
+  if (await tableExists("items")) {
+    const item = await dbGet(
+      `SELECT ${quoteIdent("office_rate")}, ${quoteIdent("mrp")} FROM ${quoteIdent("items")} WHERE ${quoteIdent("id")} = ?`,
+      [itemId]
+    );
+    if (item) {
+      itemOffice =
+        item.office_rate != null ? Number(item.office_rate) : null;
+      itemMrp = item.mrp != null ? Number(item.mrp) : null;
+    }
+  }
+  let overlays = [];
+  if (
+    businessId &&
+    (await tableExists(ITEM_BATCH_RATES_TABLE))
+  ) {
+    overlays = await dbAll(
+      `SELECT * FROM ${quoteIdent(ITEM_BATCH_RATES_TABLE)}
+       WHERE ${quoteIdent("item_id")} = ? AND ${quoteIdent("business_id")} = ?`,
+      [itemId, businessId]
+    );
+  }
+  const out = balances.map((b) => {
+    const ov = overlayRowForBatch(overlays, b.batch_no, b.expiry_date);
+    const office =
+      ov?.office_rate != null && Number(ov.office_rate) > 0
+        ? Number(ov.office_rate)
+        : itemOffice;
+    const mrp =
+      ov?.mrp != null && Number(ov.mrp) > 0 ? Number(ov.mrp) : itemMrp;
+    return {
+      batch_no: b.batch_no,
+      expiry_date: b.expiry_date ?? "",
+      balance: Number(b.balance ?? 0),
+      avg_cost: null,
+      avg_mrp: mrp != null && mrp > 0 ? mrp : null,
+      office_rate: office != null && office > 0 ? office : null,
+    };
+  });
+  out.sort(
+    (a, b) =>
+      new Date(a.expiry_date).getTime() - new Date(b.expiry_date).getTime()
+  );
+  return out;
+}
+
 async function createLocalTable(tableName, columns) {
   const colDefs = columns.map(
     (c) => `${quoteIdent(c.name)} ${c.type}`
@@ -6907,7 +6969,7 @@ function createApp() {
           timing.preMs = Math.max(0, Math.round(end - timing.start - timing.authMs));
         }
         const profilePaths =
-          /\/api\/(profiles|company_settings|items|units|item_batch_rates|stock\/ledger-rows)/.test(
+          /\/api\/(profiles|company_settings|items|units|item_batch_rates|stock\/(ledger-rows|available-batches))/.test(
             req.path || ""
           );
         if (
@@ -8181,6 +8243,33 @@ function createApp() {
     } catch (err) {
       res.status(500).json({
         error: err instanceof Error ? err.message : "Stock balance query failed",
+      });
+    }
+  });
+
+  app.get("/api/stock/available-batches", authMiddleware, async (req, res) => {
+    try {
+      const qBid = req.query.businessId;
+      const qItem = req.query.itemId;
+      const businessId =
+        typeof qBid === "string" && qBid.trim()
+          ? qBid.trim()
+          : await getActiveBusinessId();
+      const itemId =
+        typeof qItem === "string" && qItem.trim() ? qItem.trim() : null;
+      if (!itemId) {
+        return res.status(400).json({ error: "itemId is required" });
+      }
+      const dbT0 = BRIDGE_REQUEST_TIMING ? performance.now() : 0;
+      const rows = await queryAvailableBatchesForItem(businessId, itemId);
+      if (BRIDGE_REQUEST_TIMING && req._bridgeTiming) {
+        req._bridgeTiming.dbMs = Math.round(performance.now() - dbT0);
+      }
+      res.json(rows);
+    } catch (err) {
+      res.status(500).json({
+        error:
+          err instanceof Error ? err.message : "Available batches query failed",
       });
     }
   });
