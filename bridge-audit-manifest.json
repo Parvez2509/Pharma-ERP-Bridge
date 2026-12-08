@@ -2,7 +2,7 @@
     "repo":  "Parvez2509/Pharma-ERP-Bridge",
     "branch":  "main",
     "sourceRepo":  "Parvez2509/Pharma-ERP",
-    "commit":  "7802a08",
+    "commit":  "23d254b",
     "generated":  "2026-12-08",
     "manifestUrl":  "https://raw.githubusercontent.com/Parvez2509/Pharma-ERP-Bridge/main/bridge-audit-manifest.json",
     "rawUrlBase":  "https://raw.githubusercontent.com/Parvez2509/Pharma-ERP-Bridge/main",
@@ -40,7 +40,7 @@
                       "path":  "bridgeGateSession.js"
                   },
                   {
-                      "sha256":  "f3e36c998599e7fd5ea86287ebaae95bedfa9993b6eb1614b9778a40dad055fa",
+                      "sha256":  "1d6e7b9817a05aaf642bd6f24816dbfaa293576f7573165a6806a7f73be634c7",
                       "path":  "bridge-public-config.ps1"
                   },
                   {
