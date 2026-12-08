@@ -6,6 +6,7 @@
 
 "use strict";
 
+const { performance } = require("node:perf_hooks");
 const path = require("path");
 const fs = require("fs");
 const crypto = require("crypto");
@@ -147,6 +148,11 @@ let supabaseReachable = true;
 let lastPingAt = 0;
 /** After WAN failure, avoid hammering Supabase on every RPC (Wi‑Fi up, no internet). */
 let offlinePingBackoffUntil = 0;
+/** Dev: log per-request phase breakdown (see BRIDGE_REQUEST_TIMING). */
+const BRIDGE_REQUEST_TIMING = process.env.BRIDGE_REQUEST_TIMING === "1";
+const BRIDGE_REQUEST_TIMING_MIN_MS = Number(
+  process.env.BRIDGE_REQUEST_TIMING_MIN_MS ?? 50
+);
 /** Online smoothness: coalesce background outbox/event drains after local-first replies. */
 let backgroundDocumentSyncInFlight = false;
 let backgroundDocumentSyncAgain = false;
@@ -6515,29 +6521,47 @@ async function refreshVaultAccessToken(vaultResult) {
   }
 }
 
-async function verifyJwt(authHeader, relaxExpired) {
+async function timedPingSupabase(authTiming) {
+  const t0 = performance.now();
+  const reachable = await pingSupabase();
+  if (authTiming) {
+    authTiming.pingSupabaseMs =
+      (authTiming.pingSupabaseMs || 0) + Math.round(performance.now() - t0);
+  }
+  return reachable;
+}
+
+async function verifyJwt(authHeader, relaxExpired, authTiming) {
   const token = authHeader && authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
   const payload = token ? decodeJwtPayload(token) : null;
 
   if (token && isJwtNotExpired(token)) {
-    // Staff counter (127.0.0.1): trust local JWT — no WAN ping/getUser on each read.
-    if (relaxExpired) {
-      return {
-        ok: true,
-        user: { id: payload?.sub, email: payload?.email },
-        token,
-      };
-    }
-    await pingSupabase();
+  // Staff counter (127.0.0.1): trust local JWT — no WAN ping/getUser on each read.
+  if (relaxExpired) {
+    if (authTiming) authTiming.path = "jwt-staff-local";
+    return {
+      ok: true,
+      user: { id: payload?.sub, email: payload?.email },
+      token,
+    };
+  }
+    await timedPingSupabase(authTiming);
     if (supabaseReachable) {
       const userClient = makeSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
         global: { headers: { Authorization: `Bearer ${token}` } },
       });
+      const tGu = performance.now();
       const { data, error } = await userClient.auth.getUser(token);
+      if (authTiming) {
+        authTiming.getUserMs =
+          (authTiming.getUserMs || 0) + Math.round(performance.now() - tGu);
+      }
       if (!error && data?.user) {
+        if (authTiming) authTiming.path = "jwt-getUser";
         return { ok: true, user: data.user, token };
       }
     }
+    if (authTiming) authTiming.path = "jwt-decode-fallback";
     return {
       ok: true,
       user: { id: payload?.sub, email: payload?.email },
@@ -6565,24 +6589,37 @@ async function verifyJwt(authHeader, relaxExpired) {
   }
 
   // If not reachable or offline, fall back to the local stored vault session if available.
-  await pingSupabase();
+  await timedPingSupabase(authTiming);
   if (!supabaseReachable || !token || !isJwtNotExpired(token)) {
+    const tVault = performance.now();
     const vaultResult = await getVaultSessionForSub(payload?.sub || null);
+    if (authTiming) {
+      authTiming.vaultMs =
+        (authTiming.vaultMs || 0) + Math.round(performance.now() - tVault);
+    }
     if (vaultResult) {
       const fromVault = await vaultResultToAuthUser(
         vaultResult,
         payload?.sub || null,
         relaxExpired
       );
-      if (fromVault) return fromVault;
+      if (fromVault) {
+        if (authTiming) authTiming.path = "vault-fallback";
+        return fromVault;
+      }
     }
   }
 
   return { ok: false, status: 401, error: "Invalid or expired JWT" };
 }
 
-async function verifyAuth(req) {
+async function verifyAuth(req, authTiming) {
+  const tCounter = performance.now();
   if (await verifyCounterBearer(getMetaValue, req.headers.authorization)) {
+    if (authTiming) {
+      authTiming.counterVerifyMs = Math.round(performance.now() - tCounter);
+      authTiming.path = "counter-bearer";
+    }
     const token =
       req.headers.authorization && req.headers.authorization.startsWith("Bearer ")
         ? req.headers.authorization.slice(7).trim()
@@ -6602,20 +6639,32 @@ async function verifyAuth(req) {
   const relaxStaff = await staffLocalVaultRelax(req);
   if (gateEmail) {
     if (!relaxStaff) {
-      await pingSupabase();
+      await timedPingSupabase(authTiming);
     }
+    const tGate = performance.now();
     const vaultResult = await getVaultSessionByEmail(gateEmail);
+    if (authTiming) {
+      authTiming.gateVaultMs = Math.round(performance.now() - tGate);
+    }
     if (vaultResult) {
       const fromGate = await vaultResultToAuthUser(vaultResult, null, relaxStaff);
-      if (fromGate) return fromGate;
+      if (fromGate) {
+        if (authTiming) authTiming.path = "gate-email";
+        return fromGate;
+      }
     }
   }
-  return verifyJwt(req.headers.authorization, relaxStaff);
+  return verifyJwt(req.headers.authorization, relaxStaff, authTiming);
 }
 
 function authMiddleware(req, res, next) {
-  verifyAuth(req)
+  const authT0 = BRIDGE_REQUEST_TIMING ? performance.now() : 0;
+  const authTiming = BRIDGE_REQUEST_TIMING && req._bridgeTiming ? req._bridgeTiming.auth : null;
+  verifyAuth(req, authTiming)
     .then((result) => {
+      if (BRIDGE_REQUEST_TIMING && req._bridgeTiming) {
+        req._bridgeTiming.authMs = Math.round(performance.now() - authT0);
+      }
       if (!result.ok) {
         return res.status(result.status).json({ error: result.error });
       }
@@ -6816,6 +6865,77 @@ function createApp() {
   );
   app.use(express.json({ limit: "10mb" }));
 
+  if (BRIDGE_REQUEST_TIMING) {
+    app.use((req, res, next) => {
+      const timing = {
+        start: performance.now(),
+        preMs: 0,
+        authMs: 0,
+        handlerMs: 0,
+        serializeMs: 0,
+        dbMs: 0,
+        auth: {},
+        handlerStart: null,
+      };
+      req._bridgeTiming = timing;
+      const preEnd = performance.now();
+      const origJson = res.json.bind(res);
+      res.json = function bridgeTimedJson(body) {
+        if (!timing.handlerStart) {
+          timing.handlerStart = performance.now();
+        }
+        const serT0 = performance.now();
+        const out = origJson(body);
+        timing.serializeMs = Math.round(performance.now() - serT0);
+        return out;
+      };
+      res.on("finish", () => {
+        const end = performance.now();
+        const totalMs = Math.round(end - timing.start);
+        if (timing.handlerStart) {
+          timing.handlerMs = Math.max(
+            0,
+            Math.round(
+              end - timing.start - timing.authMs - timing.serializeMs
+            )
+          );
+          timing.preMs = Math.max(
+            0,
+            Math.round(timing.handlerStart - timing.start - timing.authMs)
+          );
+        } else {
+          timing.preMs = Math.max(0, Math.round(end - timing.start - timing.authMs));
+        }
+        const profilePaths =
+          /\/api\/(profiles|company_settings|items|units|item_batch_rates|stock\/ledger-rows)/.test(
+            req.path || ""
+          );
+        if (
+          totalMs > BRIDGE_REQUEST_TIMING_MIN_MS ||
+          (BRIDGE_REQUEST_TIMING && profilePaths)
+        ) {
+          console.log(
+            "[bridge-timing]",
+            req.method,
+            req.path,
+            JSON.stringify({
+              totalMs,
+              preMs: timing.preMs,
+              authMs: timing.authMs,
+              handlerMs: timing.handlerMs,
+              serializeMs: timing.serializeMs,
+              dbMs: timing.dbMs || 0,
+              supabaseReachable,
+              auth: timing.auth,
+            })
+          );
+        }
+      });
+      timing.preMs = Math.round(preEnd - timing.start);
+      next();
+    });
+  }
+
   app.use(async (_req, res, next) => {
     if (bridgeBoot.phase === "ready") {
       try {
@@ -6947,6 +7067,15 @@ function createApp() {
       });
     }
   });
+
+  if (BRIDGE_REQUEST_TIMING) {
+    app.get("/api/bench/trivial-public", (_req, res) => {
+      res.json({ ok: true, bench: "no-db-no-auth" });
+    });
+    app.get("/api/bench/trivial", authMiddleware, (_req, res) => {
+      res.json({ ok: true, bench: "no-db-with-auth" });
+    });
+  }
 
   app.get("/api/ping", async (_req, res) => {
     let uiOk = false;
@@ -8066,7 +8195,11 @@ function createApp() {
           : await getActiveBusinessId();
       const itemId =
         typeof qItem === "string" && qItem.trim() ? qItem.trim() : null;
+      const dbT0 = BRIDGE_REQUEST_TIMING ? performance.now() : 0;
       const rows = await queryStockLedgerRows(businessId, itemId);
+      if (BRIDGE_REQUEST_TIMING && req._bridgeTiming) {
+        req._bridgeTiming.dbMs = Math.round(performance.now() - dbT0);
+      }
       res.json(rows);
     } catch (err) {
       res.status(500).json({
@@ -8297,6 +8430,7 @@ function createApp() {
       return res.status(404).json({ error: `Unknown table: ${table}` });
     }
     try {
+      const dbT0 = BRIDGE_REQUEST_TIMING ? performance.now() : 0;
       await ensureTableInRam(table);
       let rows = ramCache.get(table) || [];
       const businessId = await getActiveBusinessId();
@@ -8305,6 +8439,9 @@ function createApp() {
         rows = rows.filter(
           (r) => r.business_id == null || r.business_id === businessId
         );
+      }
+      if (BRIDGE_REQUEST_TIMING && req._bridgeTiming) {
+        req._bridgeTiming.dbMs = Math.round(performance.now() - dbT0);
       }
       res.json(rows.map(stripBridgeFields));
     } catch (err) {
