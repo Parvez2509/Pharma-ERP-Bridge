@@ -6520,6 +6520,14 @@ async function verifyJwt(authHeader, relaxExpired) {
   const payload = token ? decodeJwtPayload(token) : null;
 
   if (token && isJwtNotExpired(token)) {
+    // Staff counter (127.0.0.1): trust local JWT — no WAN ping/getUser on each read.
+    if (relaxExpired) {
+      return {
+        ok: true,
+        user: { id: payload?.sub, email: payload?.email },
+        token,
+      };
+    }
     await pingSupabase();
     if (supabaseReachable) {
       const userClient = makeSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -6535,6 +6543,25 @@ async function verifyJwt(authHeader, relaxExpired) {
       user: { id: payload?.sub, email: payload?.email },
       token,
     };
+  }
+
+  if (relaxExpired) {
+    const vaultResult = await getVaultSessionForSub(payload?.sub || null);
+    if (vaultResult) {
+      const fromVault = await vaultResultToAuthUser(
+        vaultResult,
+        payload?.sub || null,
+        true
+      );
+      if (fromVault) return fromVault;
+    }
+    if (token && payload?.sub) {
+      return {
+        ok: true,
+        user: { id: payload.sub, email: payload?.email },
+        token,
+      };
+    }
   }
 
   // If not reachable or offline, fall back to the local stored vault session if available.
@@ -6574,7 +6601,9 @@ async function verifyAuth(req) {
   );
   const relaxStaff = await staffLocalVaultRelax(req);
   if (gateEmail) {
-    await pingSupabase();
+    if (!relaxStaff) {
+      await pingSupabase();
+    }
     const vaultResult = await getVaultSessionByEmail(gateEmail);
     if (vaultResult) {
       const fromGate = await vaultResultToAuthUser(vaultResult, null, relaxStaff);
